@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+.pytest_cache/
+nbproject/
+config.json
+*.jpg
+*.jpeg
+*.png
+!templates/**
+!docs/**
+!examples/**
+!gimp-plugin/*/images/**
+output/
+dist/
+!tests/data/**

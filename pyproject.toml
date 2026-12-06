@@ -1,0 +1,12 @@
+[project]
+name = "id-photo-print-sheet"
+description = "Print sheets with ID / passport / visa photos (CLI + GIMP 3 plug-in)"
+version = "0.1.0"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.10"
+dependencies = ["Pillow"]
+
+[tool.pytest.ini_options]
+# Add the project directory to the import path, so tests can write "from core import ...".
+pythonpath = ["."]
+testpaths = ["tests"]
