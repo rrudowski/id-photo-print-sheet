@@ -1,13 +1,87 @@
-# ID Photo Print Sheet
+# ID Photo Print Sheet – GIMP 3 Plugin & Python CLI
 
-Turns one or more photos into a print-ready sheet, e.g. 10x15 cm or 4x6 in,
-filled with as many copies of ID / passport / visa photos as fit.
-Also available as a GIMP 3 plug-in (in progress).
+Turns a photo into a print-ready sheet, e.g. 10x15 cm or 4x6 in, filled with as many
+copies of an ID / passport / visa photo as fit. Works as a **GIMP 3 plug-in** (with a
+crop preview, head outline templates and automatic fitting to the face) and as a
+**Python command-line tool**.
 
-## Examples
+## GIMP 3 plug-in
+
+[![The plug-in's dialog](docs/images/id-photo-print-sheet-gimp-plugin-small.jpg)](docs/images/id-photo-print-sheet-gimp-plugin.jpg)
+
+Menu: **Filters > Documents > Print Sheet...** (Polish GIMP: Filtry > Dokumenty >
+Arkusz do druku...). It takes the open image, crops it to the frame chosen in the
+preview and opens a new image with the sheet. The dialog is in English or Polish,
+following GIMP's language; the "About this plug-in" button shows what it is for and
+the disclaimer.
+
+### Installation
+
+You need only **GIMP 3** (it already contains Python). Download
+`id-photo-print-sheet-gimp-<version>.zip` from
+[Releases](https://github.com/rrudowski/id-photo-print-sheet/releases) and unzip it into GIMP's plug-ins folder
+(**Edit > Preferences > Folders > Plug-ins**), then restart GIMP. Step by step for
+Windows, macOS and Linux: the plug-in's guide,
+[`gimp-plugin/id-photo-print-sheet/README.md`](gimp-plugin/id-photo-print-sheet/README.md).
+
+From this project: `./dev.sh gimp-install` installs it on this computer (for
+development), `./dev.sh gimp-package` makes `dist/id-photo-print-sheet-gimp-<version>.zip`
+with everything the plug-in needs (also `core/`, the templates and the models).
+The version is `VERSION` in `gimp-plugin/id-photo-print-sheet/id-photo-print-sheet.py`.
+
+### How it works
+
+The dialog shows a preview of the image with a frame that always has the document's
+proportions. At the start it is the biggest frame that fits, centered. Drag it to move it,
+drag a corner or use the mouse wheel to resize it, double click to reset it.
+Choosing another document changes the frame's proportions.
+Below the preview the frame's size in pixels and its resolution (DPI) at the document
+size are shown while you move it. When it is below "Minimum photo DPI", the text and
+the frame turn red (the sheet would not be made).
+**Fit to the eyes** under the preview (with a template) does the same as `--auto-fit`:
+it puts the frame so the eyes and the mouth are where the template has them.
+Under the button it always shows **Fit result: x/5**, 1-5 in half steps
+(`autofit.fit_score`). It judges the result: a frame that cannot be put where the
+template wants it (the face too big for the photo, so the frame had to be over 3%
+smaller, or moved over 10% of its height at the photo's edge) costs 2.5; moved
+3-10% -0.5; one eye guessed -1, both -1.5; no usable mouth -1, eyes and mouth
+disagree by 10-20% -0.5; head tilted over 5° -0.5. With no face it shows 0/5 and the reason.
+The details behind it (what was
+found, eye distance, tilt) are shown only in developer mode: `DEBUG` in the plug-in
+file, or start GIMP with `ID_PHOTO_DEBUG=1 gimp`. Scripts can set the
+`auto-fit` argument instead.
+**Saved settings** at the top right replace GIMP's own "Save Settings" / "Load Saved
+Settings" buttons: named presets with a suggested name (template, document, paper),
+a list to load or delete them (`core/presets.py`, stored in
+`~/.config/GIMP/3.2/plug-in-settings/id-photo-print-sheet-presets.json`).
+Under the settings a small **Sheet preview** (at most 350x300 px) shows the whole sheet
+with all copies of the cropped photo and the cut lines; it is redrawn after every
+change of a setting or of the frame (`sheet_preview.py`, the layout comes from
+`core/layout.py`, like the real sheet).
+
+The **Template** list (above Document) has official guidelines, e.g.
+**PL ID card / passport (35x45 mm)**. A template sets the document size and shows the
+outline from the official example photo in the frame instead of the thirds lines:
+the photo is slightly darker outside the outline, and the outline, the eye centers,
+the nose, the mouth and the jaw line are drawn in white. Move and resize the frame
+until the person's face matches them. Choosing another document size by hand
+switches the template to "Custom (no outline)". The templates are listed in
+`DOCUMENT_TEMPLATES` in `core/formats.py`; the Document list has each size only once.
+
+## Command line (Python)
+
+### Installation
+
+```bash
+python3 -m venv .venv              # or: python3 -m virtualenv .venv
+source .venv/bin/activate          # activates the environment ("(.venv)" appears in the prompt)
+pip install -r requirements.txt
+```
+
+### Examples
 
 Test photos for trying out the commands are in the `examples/` directory
-(1024x1311 px each). Run the commands below from the project directory.
+(1024x1311 px each). Run the commands below from the project directory, with `.venv` activated.
 
 - `examples/input-1.jpg` - person 1
 - `examples/input-2.jpg` - person 2
@@ -22,7 +96,7 @@ Any photo size works, the proportions are fixed automatically. The photos are sl
 Cropped:    input-1.jpg: 1024x1311 -> 1020x1311 px to match the document (2 px left, 2 px right)
 ```
 
-### One person, no gap, no cut lines
+#### One person, no gap, no cut lines
 
 The copies form one solid block in the top-left corner, so only 2 cuts are needed.
 
@@ -32,7 +106,7 @@ python cli/make_sheet.py examples/input-1.jpg
 
 ![One person in the corner](docs/images/output-1-single.jpg)
 
-### One person, gap and cut lines
+#### One person, gap and cut lines
 
 ```bash
 python cli/make_sheet.py examples/input-1.jpg --gap 2 --cut-lines
@@ -40,7 +114,7 @@ python cli/make_sheet.py examples/input-1.jpg --gap 2 --cut-lines
 
 ![One person with gap and cut lines](docs/images/output-2-gap-cut-lines.jpg)
 
-### Three people, cut lines, no margin
+#### Three people, cut lines, no margin
 
 8 places for 3 people do not divide evenly, so the first photos get the extra copies:
 3, 3 and 2, filled column by column from the left.
@@ -54,15 +128,7 @@ python cli/make_sheet.py examples/input-1.jpg examples/input-2.jpg examples/inpu
 All examples: 10x15 cm paper, 300 DPI, 1772x1181 px. Without `-o` the result goes to
 `output/<photo name>_<date-time>.jpg`.
 
-## Installation
-
-```bash
-python3 -m venv .venv              # or: python3 -m virtualenv .venv
-source .venv/bin/activate          # activates the environment ("(.venv)" appears in the prompt)
-pip install -r requirements.txt
-```
-
-## Usage
+### Usage
 
 ```bash
 # 10x15 sheet with 35x45 mm copies, 2 mm gap, cut lines
@@ -168,63 +234,7 @@ a `.png` or `.tif` name with `-o`.
 
 Print at **100% scale** (no "fit to page"), so the photos have the exact size.
 
-## GIMP 3 plug-in
-
-Menu: **Filters > Documents > Print Sheet...** (Polish GIMP: Filtry > Dokumenty >
-Arkusz do druku...). The dialog is in English or Polish, following GIMP's language
-(texts in `gimp-plugin/id-photo-print-sheet/i18n.py`); the "About this plug-in" button
-shows what it is for and the disclaimer. Users' guide: `gimp-plugin/id-photo-print-sheet/README.md`.
-
-[![The plug-in's dialog](docs/images/id-photo-print-sheet-gimp-plugin-small.jpg)](docs/images/id-photo-print-sheet-gimp-plugin.jpg)
-
-Install on this computer (for development): `./dev.sh gimp-install`.
-For other computers (Windows, macOS, Linux): `./dev.sh gimp-package` makes
-`dist/id-photo-print-sheet-gimp-<version>.zip` with everything the plug-in needs
-(also `core/` and the templates); unzip it into GIMP's plug-ins folder, step by step in
-the plug-in's README (section Installation). The version is `VERSION` in
-`gimp-plugin/id-photo-print-sheet/id-photo-print-sheet.py`.
-
-It takes the open image, crops it
-to the rectangle chosen in the preview and opens a new image with the sheet.
-
-The dialog shows a preview of the image with a frame that always has the document's
-proportions. At the start it is the biggest frame that fits, centered. Drag it to move it,
-drag a corner or use the mouse wheel to resize it, double click to reset it.
-Choosing another document changes the frame's proportions.
-Below the preview the frame's size in pixels and its resolution (DPI) at the document
-size are shown while you move it. When it is below "Minimum photo DPI", the text and
-the frame turn red (the sheet would not be made).
-**Fit to the eyes** under the preview (with a template) does the same as `--auto-fit`:
-it puts the frame so the eyes and the mouth are where the template has them.
-Under the button it always shows **Fit result: x/5**, 1-5 in half steps
-(`autofit.fit_score`). It judges the result: a frame that cannot be put where the
-template wants it (the face too big for the photo, so the frame had to be over 3%
-smaller, or moved over 10% of its height at the photo's edge) costs 2.5; moved
-3-10% -0.5; one eye guessed -1, both -1.5; no usable mouth -1, eyes and mouth
-disagree by 10-20% -0.5; head tilted over 5° -0.5. With no face it shows 0/5 and the reason.
-The details behind it (what was
-found, eye distance, tilt) are shown only in developer mode: `DEBUG` in the plug-in
-file, or start GIMP with `ID_PHOTO_DEBUG=1 gimp`. Scripts can set the
-`auto-fit` argument instead.
-**Saved settings** at the top right replace GIMP's own "Save Settings" / "Load Saved
-Settings" buttons: named presets with a suggested name (template, document, paper),
-a list to load or delete them (`core/presets.py`, stored in
-`~/.config/GIMP/3.2/plug-in-settings/id-photo-print-sheet-presets.json`).
-Under the settings a small **Sheet preview** (at most 350x300 px) shows the whole sheet
-with all copies of the cropped photo and the cut lines; it is redrawn after every
-change of a setting or of the frame (`sheet_preview.py`, the layout comes from
-`core/layout.py`, like the real sheet).
-
-The **Template** list (above Document) has official guidelines, e.g.
-**PL ID card / passport (35x45 mm)**. A template sets the document size and shows the
-outline from the official example photo in the frame instead of the thirds lines:
-the photo is slightly darker outside the outline, and the outline, the eye centers,
-the nose, the mouth and the jaw line are drawn in white. Move and resize the frame
-until the person's face matches them. Choosing another document size by hand
-switches the template to "Custom (no outline)". The templates are listed in
-`DOCUMENT_TEMPLATES` in `core/formats.py`; the Document list has each size only once.
-
-### Head outline templates
+## Head outline templates
 
 | Template | Document | Traced from |
 |---|---|---|
@@ -318,3 +328,4 @@ GIMP 3 plug-in:
   layer). The darkening outside the outline is fixed, no opacity setting.
 - [x] Stage GIMP-5: automatic crop fitting ("Fit to the eyes", Haar cascades in pure
   Python instead of a neural network: GIMP's Python has no numpy/OpenCV)
+
